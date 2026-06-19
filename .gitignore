@@ -36,8 +36,8 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/settings.json
 
-# Claude Code (config pessoal — settings.json do projeto pode ser versionado)
-.claude/settings.local.json
+# Ferramentas locais / configurações pessoais do editor/agente
+.claude/
 
 # Misc
 *.pem

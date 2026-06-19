@@ -60,7 +60,7 @@
 ## ADR-009 — Camada de IA provider-agnostic (build adiado)
 **Status:** Aceito
 **Contexto:** A IA é diferencial da Fase 3, mas o lock-in em um provedor é risco. Construir agora seria prematuro.
-**Decisão:** Definir a interface `AIService` (adapters Claude/OpenAI) já no MVP como costura; **não** implementar até a Fase 3. Modelo padrão previsto: Claude Sonnet 4.6. Respostas frequentes serão cacheadas no Redis para controlar custo.
+**Decisão:** Definir a interface `AIService` (adapters para provedores de LLM) já no MVP como costura; **não** implementar até a Fase 3. Provedor e modelo a definir na Fase 3. Respostas frequentes serão cacheadas no Redis para controlar custo.
 **Consequências:** (+) Sem lock-in, troca de provedor trivial. (−) Nenhuma no MVP (apenas a interface existe).
 
 ## ADR-010 — Ambiente de desenvolvimento via Docker Compose
@@ -107,6 +107,21 @@
 
 ---
 
+## ADR-017 — Convenções do schema de domínio
+**Status:** Aceito
+**Contexto:** Padronizar IDs, timestamps, exclusão e extensibilidade antes de modelar 16 entidades evita inconsistência e migrações disruptivas futuras.
+**Decisão:**
+- **IDs** `String @default(cuid(2))` — curtos, URL-safe, sem coordenação central.
+- **Timestamps** `createdAt`/`updatedAt` em todas as entidades.
+- **Soft delete** (`deletedAt`) em entidades de propriedade do usuário (User, Deck, Flashcard); hard delete com `onDelete` apropriado nas demais.
+- **`metadata Json?`** em Question como válvula de escape para extensões sem migração.
+- **Ownership** via `userId` em toda entidade de usuário (ADR-007).
+- **`Question.externalId @unique`** para idempotência de seed e importação em lote (M3).
+- **Pensar à frente:** campos FSRS (`stability`, `difficulty`, `due`, `reps`, `lapses`, ...) e o modelo `RefreshToken` já modelados para M7 e M2 não exigirem churn de schema.
+**Consequências:** (+) Consistência, M2/M7 sem alteração de schema, importação idempotente. (−) `cuid(2)` não é ordenável no tempo como `uuidv7` — resolvido ordenando por `createdAt` quando necessário.
+
+---
+
 ### Decisões em aberto (a resolver antes do milestone correspondente)
 | Tema | Decisão pendente | Resolver até |
 |---|---|---|
@@ -114,4 +129,3 @@
 | Banco gerenciado | Supabase vs Neon | M9 |
 | Storage de imagens de questões | Cloudflare R2 vs S3 | M3 (admin/upload) |
 | Provedor de e-mail | Resend vs SES | Fase 2 |
-| ID strategy | cuid2 vs uuidv7 | M1 (schema) |

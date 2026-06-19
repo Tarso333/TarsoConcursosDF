@@ -1,7 +1,15 @@
+// ============================================================================
 // Prisma schema — TarsoConcursosDF
-// Datasource e generator definidos no M0.
-// Os modelos de domínio (User, Question, Flashcard, etc.) serão adicionados
-// no M1 — Modelo de Domínio & Banco, conforme a Etapa 3 da especificação.
+// Modelo de domínio (Etapa 3 da especificação) — M1.
+//
+// Convenções (ADR-017):
+// - IDs: String @id @default(cuid(2)) — curtos, ordenáveis, URL-safe.
+// - Timestamps: createdAt/updatedAt em toda entidade.
+// - Soft delete (deletedAt) em entidades de propriedade do usuário (User, Deck, Flashcard).
+// - metadata Json? como válvula de escape para extensões sem migração disruptiva.
+// - Ownership: toda entidade de usuário carrega userId (escopo imposto por repository — ADR-007).
+// - externalId @unique em Question: idempotência de seed e importação em lote (M3).
+// ============================================================================
 
 generator client {
   provider = "prisma-client-js"
@@ -10,4 +18,558 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+// ============================ ENUMS ========================================
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Plan {
+  FREE
+  PREMIUM
+}
+
+enum Orgao {
+  PCDF
+  PMDF
+  CBMDF
+  TJDFT
+  MPDFT
+  CLDF
+  TCDF
+  GDF
+  SEEDF
+  SESDF
+  DETRAN_DF
+  DFTRANS
+  CAESB
+  CEB
+  METRO_DF
+  OUTRO
+}
+
+enum ContestStatus {
+  PREVISTO
+  ABERTO
+  EM_ANDAMENTO
+  ENCERRADO
+}
+
+enum EducationLevel {
+  FUNDAMENTAL
+  MEDIO
+  SUPERIOR
+}
+
+enum SubjectCategory {
+  JURIDICA
+  EXATAS
+  HUMANIDADES
+  LINGUAGENS
+  ESPECIFICA
+  GERAL
+}
+
+enum QuestionType {
+  MULTIPLA_ESCOLHA
+  CERTO_ERRADO
+  DISCURSIVA
+}
+
+enum Difficulty {
+  FACIL
+  MEDIO
+  DIFICIL
+}
+
+enum QuestionStatus {
+  ATIVA
+  ANULADA
+  DESATUALIZADA
+}
+
+enum ErrorType {
+  DISTRACAO
+  DESCONHECIMENTO
+  INTERPRETACAO
+}
+
+enum MockExamType {
+  PERSONALIZADO
+  POR_EDITAL
+  IA_ADAPTATIVO
+}
+
+enum MockExamStatus {
+  CRIADO
+  EM_ANDAMENTO
+  FINALIZADO
+}
+
+enum FlashcardOrigin {
+  MANUAL
+  IA_QUESTAO
+  IA_TEXTO
+}
+
+// Estados alinhados ao algoritmo FSRS (ts-fsrs) — ADR-008.
+enum SrsState {
+  NOVO
+  APRENDENDO
+  REVISAO
+  REAPRENDENDO
+}
+
+enum StudyPlanStatus {
+  ATIVO
+  PAUSADO
+  CONCLUIDO
+}
+
+enum StudySessionType {
+  QUESTOES
+  REVISAO
+  LEITURA
+  FLASHCARDS
+  VIDEOAULA
+}
+
+// ============================ CATÁLOGO =====================================
+
+/// Banca organizadora (CEBRASPE, FGV, Quadrix, ...).
+model ExamBoard {
+  id              String     @id @default(cuid(2))
+  nome            String
+  sigla           String     @unique
+  caracteristicas String?
+  ativa           Boolean    @default(true)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  contests        Contest[]
+  questions       Question[]
+
+  @@map("exam_boards")
+}
+
+/// Concurso público específico.
+model Contest {
+  id         String              @id @default(cuid(2))
+  nome       String
+  orgao      Orgao
+  bancaId    String
+  banca      ExamBoard           @relation(fields: [bancaId], references: [id], onDelete: Restrict)
+  ano        Int
+  status     ContestStatus       @default(PREVISTO)
+  dataProva  DateTime?
+  vagas      Int?
+  editalUrl  String?
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+  positions  Position[]
+  questions  Question[]
+  targetedBy UserTargetContest[]
+
+  @@unique([orgao, ano, nome])
+  @@index([bancaId])
+  @@index([orgao])
+  @@index([status])
+  @@map("contests")
+}
+
+/// Cargo dentro de um concurso.
+model Position {
+  id          String             @id @default(cuid(2))
+  contestId   String
+  contest     Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  nome        String
+  nivel       EducationLevel     @default(SUPERIOR)
+  remuneracao Decimal?           @db.Decimal(10, 2)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  weights     CurriculumWeight[]
+  questions   Question[]
+  studyPlans  StudyPlan[]
+
+  @@unique([contestId, nome])
+  @@index([contestId])
+  @@map("positions")
+}
+
+/// Disciplina (Direito Constitucional, Português, ...).
+model Subject {
+  id            String                 @id @default(cuid(2))
+  nome          String                 @unique
+  categoria     SubjectCategory
+  cor           String?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  topics        Topic[]
+  weights       CurriculumWeight[]
+  questions     Question[]
+  decks         Deck[]
+  studySessions StudySession[]
+  planGoals     StudyPlanSubjectGoal[]
+
+  @@map("subjects")
+}
+
+/// Assunto (subdivisão da disciplina, com hierarquia opcional).
+model Topic {
+  id             String          @id @default(cuid(2))
+  subjectId      String
+  subject        Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  nome           String
+  parentId       String?
+  parent         Topic?          @relation("TopicHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children       Topic[]         @relation("TopicHierarchy")
+  ordem          Int             @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  questionTopics QuestionTopic[]
+  flashcards     Flashcard[]
+  decks          Deck[]
+  studySessions  StudySession[]
+
+  @@unique([subjectId, nome])
+  @@index([subjectId])
+  @@index([parentId])
+  @@map("topics")
+}
+
+/// Peso de uma disciplina no edital de um cargo.
+model CurriculumWeight {
+  id             String   @id @default(cuid(2))
+  positionId     String
+  position       Position @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  subjectId      String
+  subject        Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  pesoPercentual Decimal? @db.Decimal(5, 2)
+  questoesProva  Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([positionId, subjectId])
+  @@index([subjectId])
+  @@map("curriculum_weights")
+}
+
+// ============================ CONTEÚDO =====================================
+
+/// Questão — unidade fundamental de conteúdo.
+model Question {
+  id                String         @id @default(cuid(2))
+  externalId        String?        @unique
+  enunciado         String
+  tipo              QuestionType   @default(MULTIPLA_ESCOLHA)
+  dificuldade       Difficulty     @default(MEDIO)
+  status            QuestionStatus @default(ATIVA)
+  anulada           Boolean        @default(false)
+  explicacaoOficial String?
+  ano               Int?
+  metadata          Json?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  subjectId  String
+  subject    Subject    @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  bancaId    String?
+  banca      ExamBoard? @relation(fields: [bancaId], references: [id], onDelete: SetNull)
+  contestId  String?
+  contest    Contest?   @relation(fields: [contestId], references: [id], onDelete: SetNull)
+  positionId String?
+  position   Position?  @relation(fields: [positionId], references: [id], onDelete: SetNull)
+
+  options          Option[]
+  topics           QuestionTopic[]
+  answers          Answer[]
+  flashcardsOrigem Flashcard[]        @relation("FlashcardSource")
+  mockExamLinks    MockExamQuestion[]
+
+  @@index([subjectId])
+  @@index([bancaId])
+  @@index([ano])
+  @@index([dificuldade])
+  @@index([status])
+  @@index([contestId])
+  @@index([positionId])
+  @@index([subjectId, dificuldade])
+  @@map("questions")
+}
+
+/// Alternativa de uma questão (também usada para CERTO/ERRADO).
+model Option {
+  id         String   @id @default(cuid(2))
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  letra      String
+  texto      String
+  correta    Boolean  @default(false)
+  ordem      Int      @default(0)
+  answers    Answer[]
+
+  @@index([questionId])
+  @@map("options")
+}
+
+/// Tabela de junção Questão <-> Assunto (N:M).
+model QuestionTopic {
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  topicId    String
+  topic      Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, topicId])
+  @@index([topicId])
+  @@map("question_topics")
+}
+
+// ============================ USUÁRIO & PROGRESSO ==========================
+
+/// Candidato que utiliza a plataforma.
+model User {
+  id               String    @id @default(cuid(2))
+  nome             String
+  email            String    @unique
+  senhaHash        String
+  avatarUrl        String?
+  role             Role      @default(USER)
+  plano            Plan      @default(FREE)
+  horasDiariasMeta Int?
+  ultimoAcesso     DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  answers        Answer[]
+  mockExams      MockExam[]
+  decks          Deck[]
+  flashcards     Flashcard[]
+  srsProgress    SpacedRepetitionProgress[]
+  studyPlans     StudyPlan[]
+  studySessions  StudySession[]
+  refreshTokens  RefreshToken[]
+  targetContests UserTargetContest[]
+
+  @@index([email])
+  @@map("users")
+}
+
+/// Refresh token persistido (rotação/revogação) — usado a partir do M2 (ADR-006).
+model RefreshToken {
+  id        String    @id @default(cuid(2))
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+  ip        String?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+/// Concursos-alvo do candidato (N:M User <-> Contest).
+model UserTargetContest {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contestId String
+  contest   Contest  @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, contestId])
+  @@index([contestId])
+  @@map("user_target_contests")
+}
+
+/// Resposta do usuário a uma questão (alimenta caderno de erros e dashboard).
+model Answer {
+  id                    String     @id @default(cuid(2))
+  userId                String
+  user                  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId            String
+  question              Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  optionId              String?
+  option                Option?    @relation(fields: [optionId], references: [id], onDelete: SetNull)
+  correta               Boolean
+  tempoRespostaSegundos Int?
+  mockExamId            String?
+  mockExam              MockExam?  @relation(fields: [mockExamId], references: [id], onDelete: SetNull)
+  tipoErro              ErrorType?
+  erroRevisado          Boolean    @default(false)
+  createdAt             DateTime   @default(now())
+
+  @@index([userId])
+  @@index([questionId])
+  @@index([userId, correta])
+  @@index([userId, createdAt])
+  @@index([mockExamId])
+  @@map("answers")
+}
+
+/// Simulado.
+model MockExam {
+  id                 String             @id @default(cuid(2))
+  userId             String
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nome               String
+  tipo               MockExamType       @default(PERSONALIZADO)
+  status             MockExamStatus     @default(CRIADO)
+  tempoLimiteMinutos Int?
+  totalQuestoes      Int                @default(0)
+  acertos            Int                @default(0)
+  tempoTotalSegundos Int?
+  filtros            Json?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  finalizadoAt       DateTime?
+  questions          MockExamQuestion[]
+  answers            Answer[]
+
+  @@index([userId])
+  @@index([userId, status])
+  @@map("mock_exams")
+}
+
+/// Junção Simulado <-> Questão (com ordem).
+model MockExamQuestion {
+  id         String   @id @default(cuid(2))
+  mockExamId String
+  mockExam   MockExam @relation(fields: [mockExamId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  ordem      Int      @default(0)
+
+  @@unique([mockExamId, questionId])
+  @@index([questionId])
+  @@map("mock_exam_questions")
+}
+
+/// Deck de flashcards.
+model Deck {
+  id         String      @id @default(cuid(2))
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nome       String
+  descricao  String?
+  subjectId  String?
+  subject    Subject?    @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  topicId    String?
+  topic      Topic?      @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  deletedAt  DateTime?
+  flashcards Flashcard[]
+
+  @@index([userId])
+  @@map("decks")
+}
+
+/// Flashcard.
+model Flashcard {
+  id              String                    @id @default(cuid(2))
+  userId          String
+  user            User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deckId          String
+  deck            Deck                      @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  frente          String
+  verso           String
+  origem          FlashcardOrigin           @default(MANUAL)
+  questaoOrigemId String?
+  questaoOrigem   Question?                 @relation("FlashcardSource", fields: [questaoOrigemId], references: [id], onDelete: SetNull)
+  topicId         String?
+  topic           Topic?                    @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+  deletedAt       DateTime?
+  srs             SpacedRepetitionProgress?
+
+  @@index([userId])
+  @@index([deckId])
+  @@map("flashcards")
+}
+
+/// Estado FSRS de um flashcard (1:1) — campos alinhados ao ts-fsrs (ADR-008).
+model SpacedRepetitionProgress {
+  id            String    @id @default(cuid(2))
+  flashcardId   String    @unique
+  flashcard     Flashcard @relation(fields: [flashcardId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  estado        SrsState  @default(NOVO)
+  due           DateTime  @default(now())
+  stability     Float     @default(0)
+  difficulty    Float     @default(0)
+  elapsedDays   Int       @default(0)
+  scheduledDays Int       @default(0)
+  reps          Int       @default(0)
+  lapses        Int       @default(0)
+  lastReview    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId, due])
+  @@map("srs_progress")
+}
+
+// ============================ PLANEJAMENTO =================================
+
+/// Plano de estudo do candidato.
+model StudyPlan {
+  id          String                 @id @default(cuid(2))
+  userId      String
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nome        String?
+  positionId  String?
+  position    Position?              @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  dataInicio  DateTime
+  dataProva   DateTime?
+  horasSemana Int                    @default(0)
+  status      StudyPlanStatus        @default(ATIVO)
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  goals       StudyPlanSubjectGoal[]
+  sessions    StudySession[]
+
+  @@index([userId])
+  @@map("study_plans")
+}
+
+/// Meta por disciplina dentro de um plano.
+model StudyPlanSubjectGoal {
+  id              String    @id @default(cuid(2))
+  studyPlanId     String
+  studyPlan       StudyPlan @relation(fields: [studyPlanId], references: [id], onDelete: Cascade)
+  subjectId       String
+  subject         Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  horasSemanaMeta Int?
+
+  @@unique([studyPlanId, subjectId])
+  @@index([subjectId])
+  @@map("study_plan_subject_goals")
+}
+
+/// Sessão de estudo registrada.
+model StudySession {
+  id             String           @id @default(cuid(2))
+  userId         String
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studyPlanId    String?
+  studyPlan      StudyPlan?       @relation(fields: [studyPlanId], references: [id], onDelete: SetNull)
+  subjectId      String?
+  subject        Subject?         @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  topicId        String?
+  topic          Topic?           @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  duracaoMinutos Int
+  tipo           StudySessionType @default(QUESTOES)
+  data           DateTime
+  createdAt      DateTime         @default(now())
+
+  @@index([userId, data])
+  @@index([studyPlanId])
+  @@map("study_sessions")
 }

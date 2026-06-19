@@ -41,7 +41,7 @@
        │                  │                   │
 ┌──────▼──────┐    ┌──────▼──────┐     ┌──────▼───────────┐
 │ PostgreSQL  │    │    Redis    │     │   AI Adapter     │
-│ (primário)  │    │ cache/filas │     │ (Claude/OpenAI)  │
+│ (primário)  │    │ cache/filas │     │ (LLM provider)   │
 │ + pg_vector │    │  + sessões  │     │   — Fase 3       │
 └─────────────┘    └─────────────┘     └──────────────────┘
 ```
@@ -128,7 +128,7 @@ Hierarquia de erros de domínio (`AppError` → `NotFoundError`, `ValidationErro
 Toda entidade pertencente ao usuário carrega `userId`. **Todo** acesso a dados de usuário passa por um repository com escopo obrigatório por `userId` — nunca uma query “solta”. Isso torna o isolamento correto desde o MVP single-user e prepara o terreno para **Postgres Row-Level Security** como defesa em profundidade na Fase 4. Ver [ADR-007](./DECISIONS.md).
 
 ### 5.5 Integração de IA (costura)
-Uma interface `AIService` com adapters intercambiáveis (Claude padrão, OpenAI fallback). Nenhum módulo de negócio chama um SDK de IA diretamente. No MVP a interface existe; a implementação é adiada para a Fase 3. Ver [ADR-009](./DECISIONS.md).
+Uma interface `AIService` com adapters intercambiáveis para provedores de LLM. Nenhum módulo de negócio chama um SDK de IA diretamente. No MVP a interface existe; a implementação é adiada para a Fase 3. Ver [ADR-009](./DECISIONS.md).
 
 ### 5.6 Cache
 Redis para: fila diária de revisão pré-computada, resultados de filtros de questões frequentes e rate limiting. Política de invalidação explícita por chave de domínio (ex.: `srs:queue:{userId}`).

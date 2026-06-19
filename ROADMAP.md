@@ -31,7 +31,7 @@
 **Critérios de conclusão:** `pnpm dev` sobe web+api+infra; `GET /health` responde; CI passa; `pnpm lint && pnpm typecheck` limpos.
 **Riscos:** atrito de tooling de monorepo no Windows. **Mitigação:** Docker para serviços, scripts npm padronizados.
 
-### M1 — Modelo de Domínio & Banco 🟡  ← **EM ANDAMENTO**
+### M1 — Modelo de Domínio & Banco 🟡  ← **EM ANDAMENTO** (code-complete; migration/seed pendentes de Docker)
 **Objetivo:** Schema Prisma completo e seed realista.
 **Entregas:** schema de todas as entidades núcleo; primeira migration; seed (bancas, disciplinas, assuntos, cargos do DF + questões de amostra); base do padrão repository; client Prisma em `packages/db`.
 **Critérios:** `prisma migrate` aplica do zero; seed popula dados navegáveis; tipos gerados consumidos por `shared`.

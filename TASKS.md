@@ -4,57 +4,59 @@
 > Detalhamento fino apenas para o milestone corrente; milestones futuros ficam como épicos até serem ativados.
 
 - **Última atualização:** 2026-06-19
-- **Milestone corrente:** **M1 — Modelo de Domínio & Banco**
+- **Milestone corrente:** **M1 — Modelo de Domínio & Banco** (code-complete; aplicação ao vivo pendente de Docker)
+- **Próximo:** **M2 — Autenticação & Autorização**
 - **Status:** ⬜ Pendente · 🟡 Em andamento · ✅ Concluído · 🔍 Em revisão · ⏸️ Bloqueado (externo)
-- **ID:** `T-<milestone>-<n>`
 
 ---
 
 ## 🎯 Milestone Corrente — M1: Modelo de Domínio & Banco
 
-> Boa parte do M1 (modelagem do schema, seed, repositórios, schemas Zod) **não depende de Docker** e pode ser executada já. Apenas *aplicar* a migration e rodar o seed exigem o banco no ar (Docker — bloqueio externo, ver rodapé).
+Schema (16 modelos + 14 enums), DTOs Zod, repositórios com ownership e seed — **escritos e validados offline** (typecheck/lint/test verdes; `prisma validate` OK; migração inicial `0_init` gerada com 21 tabelas). Faltam apenas os passos que exigem banco no ar (Docker).
 
-| ID | Tarefa | Prioridade | Estimativa | Dependências | Status |
-|---|---|---|---|---|---|
-| T-M1-01 | Definir convenções do schema (ID `cuid2`, timestamps, soft delete, `metadata JSONB`, naming) + ADR | Crítica | S | — | ⬜ |
-| T-M1-02 | Enums de domínio (TipoQuestao, Dificuldade, EstadoSRS, TipoErro, StatusQuestao, …) | Alta | S | T-M1-01 | ⬜ |
-| T-M1-03 | Modelar catálogo: ExamBoard, Contest, Position, Subject, Topic (hierárquico), CurriculumWeight | Crítica | M | T-M1-01 | ⬜ |
-| T-M1-04 | Modelar conteúdo: Question, Option + índices de filtro (banca, ano, disciplina, assunto, dificuldade) | Crítica | M | T-M1-03 | ⬜ |
-| T-M1-05 | Modelar usuário/progresso: User, Answer, Deck, Flashcard, SpacedRepetitionProgress, StudyPlan, StudySession, MockExam | Crítica | L | T-M1-04 | ⬜ |
-| T-M1-06 | Padrão Repository base com escopo obrigatório por `userId` (ADR-007) | Crítica | M | T-M1-05 | ⬜ |
-| T-M1-07 | Expandir `@tarso/shared` com schemas Zod (DTOs) espelhando o domínio | Alta | M | T-M1-05 | ⬜ |
-| T-M1-08 | Script de seed: bancas, disciplinas, assuntos e cargos reais do DF + questões de amostra | Crítica | M | T-M1-05 | ⬜ |
-| T-M1-09 | Aplicar primeira migration (`prisma migrate dev`) | Crítica | S | T-M1-05, **Docker** | ⏸️ |
-| T-M1-10 | Executar e validar o seed no banco | Alta | S | T-M1-08, T-M1-09 | ⏸️ |
+| ID | Tarefa | Prioridade | Dependências | Status |
+|---|---|---|---|---|
+| T-M1-01 | Convenções do schema (cuid2, timestamps, soft delete, JSONB, ownership) + ADR-017 | Crítica | — | ✅ |
+| T-M1-02 | Enums de domínio (Prisma + espelho Zod em `@tarso/shared`) | Alta | T-M1-01 | ✅ |
+| T-M1-03 | Catálogo: ExamBoard, Contest, Position, Subject, Topic (hierárquico), CurriculumWeight | Crítica | T-M1-01 | ✅ |
+| T-M1-04 | Conteúdo: Question, Option, QuestionTopic + índices de filtro | Crítica | T-M1-03 | ✅ |
+| T-M1-05 | Usuário/progresso: User, RefreshToken, Answer, Deck, Flashcard, SRSProgress, MockExam, StudyPlan/Goal, StudySession | Crítica | T-M1-04 | ✅ |
+| T-M1-06 | Padrão Repository com escopo por `userId` + DeckRepository (referência) + testes | Crítica | T-M1-05 | ✅ |
+| T-M1-07 | DTOs Zod (`@tarso/shared`): enums, paginação, filtro de questão, auth | Alta | T-M1-05 | ✅ |
+| T-M1-08 | Seed (bancas, disciplinas, assuntos, concursos, cargos, pesos, questões) + migração `0_init` | Crítica | T-M1-05 | ✅ |
+| T-M1-09 | Aplicar a migration no banco (`pnpm db:migrate`) | Crítica | **Docker** | ⏸️ |
+| T-M1-10 | Executar e validar o seed (`pnpm db:seed`) | Alta | T-M1-09 | ⏸️ |
 
-**Definição de Pronto (M1):** `prisma migrate` aplica o schema do zero; `pnpm db:seed` popula dados navegáveis; tipos do Prisma e schemas Zod de `@tarso/shared` consistentes; repositórios base com ownership testados.
+**Definição de Pronto (M1):** migration aplicada do zero + seed populando dados navegáveis. **Pendente apenas de Docker** — assim que ativo: `pnpm infra:up && pnpm db:migrate && pnpm db:seed`.
+
+---
+
+## ⏭️ Próximo Milestone — M2: Autenticação & Autorização (épicos)
+
+| ID | Épico | Prioridade |
+|---|---|---|
+| T-M2-01 | Hashing de senha (bcryptjs) + serviço de credenciais | Crítica |
+| T-M2-02 | JWT access + refresh token rotation (cookie httpOnly) + revogação (tabela já existe) | Crítica |
+| T-M2-03 | Rotas: register, login, refresh, logout, me | Crítica |
+| T-M2-04 | Middleware de autenticação + RBAC (USER/ADMIN) + injeção de userId nos repositórios | Crítica |
+| T-M2-05 | Frontend: páginas de login/cadastro, store de auth, guarda de rotas | Alta |
+| T-M2-06 | Testes de integração (register/login/refresh/ownership) — requer Docker | Alta |
 
 ---
 
 ## ✅ Concluído
 
 ### M0 — Fundação Técnica & DevOps (2026-06-19)
-Monorepo executável, padronizado e validado (typecheck ✅ · lint ✅ · test ✅ · build ✅; API ao vivo respondendo `/health`, `/ready`, `/docs`).
+Monorepo executável e validado (typecheck/lint/test/build verdes; API ao vivo em `/health`, `/ready`, `/docs`). Commit `ce16c7f`.
 
-| ID | Tarefa | Status |
+### M1 — Modelo de Domínio (offline) (2026-06-19)
+Schema completo, DTOs, repositórios e seed validados sem banco; migração `0_init` (21 tabelas) gerada.
+
+| ID | Entregue | Status |
 |---|---|---|
-| T-M0-01 | Monorepo (pnpm-workspace, turbo.json, package.json raiz, .gitignore, .nvmrc, .editorconfig) | ✅ |
-| T-M0-02 | `@tarso/config`: tsconfig base, ESLint flat config, Prettier compartilhados | ✅ |
-| T-M0-03 | `infra/docker-compose.yml`: PostgreSQL 16 + Redis 7 + healthchecks | ✅ (arquivo pronto; execução requer Docker) |
-| T-M0-04 | `lib/config` (api): env validado por Zod (fail-fast) + `.env.example` | ✅ |
-| T-M0-05 | `@tarso/api`: bootstrap Fastify + pino + estrutura modules/plugins/lib | ✅ |
-| T-M0-06 | Healthchecks `GET /health` e `GET /ready` (checa Postgres) | ✅ (verificado ao vivo) |
-| T-M0-07 | Plugins base: helmet, cors, rate-limit, sensible, swagger (OpenAPI/Zod) | ✅ |
-| T-M0-08 | `@tarso/db`: Prisma inicializado (datasource, generator, client singleton) | ✅ |
-| T-M0-09 | `@tarso/shared`: pacote de contratos Zod + exports | ✅ |
-| T-M0-10 | `@tarso/web`: Next.js (App Router) + Tailwind + estrutura de rotas | ✅ |
-| T-M0-11 | Web: cliente de API tipado + TanStack Query provider + Zustand base | ✅ |
-| T-M0-12 | Scripts raiz (`dev`, `build`, `lint`, `typecheck`, `test`, `db:*`, `infra:*`) via Turborepo | ✅ |
-| T-M0-13 | CI GitHub Actions (install → generate → lint → typecheck → test → build) | ✅ (arquivo pronto; ativa ao conectar remoto) |
-| T-M0-14 | Vitest em api e web + smoke tests (health + utils) | ✅ |
-| T-M0-15 | `README.md` raiz com instruções de execução | ✅ |
-| T-DOC-01 | Especificação de produto aprovada (PDF) | ✅ |
-| T-DOC-02 | Governança: ARCHITECTURE, DECISIONS, ROADMAP, TASKS | ✅ |
+| T-DOC-01/02 | Especificação (PDF) + governança (ARCHITECTURE, DECISIONS, ROADMAP, TASKS) | ✅ |
+| T-M0-01..15 | Toda a fundação técnica e DevOps | ✅ |
+| T-M1-01..08 | Modelagem, DTOs, repositórios e seed | ✅ |
 
 ---
 
@@ -62,7 +64,6 @@ Monorepo executável, padronizado e validado (typecheck ✅ · lint ✅ · test 
 
 | ID | Épico | Bloco |
 |---|---|---|
-| EP-AUTH | Autenticação & RBAC (M2) | A |
 | EP-ADMIN | Gestão de conteúdo / admin (M3) | A |
 | EP-QBANK | Banco de questões & resolução (M4) | A |
 | EP-ERRORS | Caderno de erros (M5) | A |
@@ -82,5 +83,5 @@ Monorepo executável, padronizado e validado (typecheck ✅ · lint ✅ · test 
 
 | # | Bloqueio | Impacto | Como destravar |
 |---|---|---|---|
-| B-01 | **Docker Desktop não instalado** | Impede subir Postgres/Redis locais → aplicar migration (T-M1-09) e seed (T-M1-10) | Instalar Docker Desktop (passos no fim do relatório do M0) |
-| B-02 | **Sem repositório GitHub remoto** | CI não executa; sem backup remoto | Criar repo privado e `git remote add` (etapa posterior, conforme diretriz) |
+| B-01 | **Docker Desktop não instalado** | Bloqueia aplicar migration/seed (M1) e a validação ao vivo de **todos** os milestones DB-dependentes (M2+) | `winget install Docker.DockerDesktop` → abrir → `pnpm infra:up` |
+| B-02 | **Sem repositório GitHub remoto** | CI não executa; sem backup remoto | `gh repo create ... --source . --push` (etapa posterior) |

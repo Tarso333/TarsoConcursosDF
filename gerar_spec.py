@@ -17,7 +17,7 @@ doc = SimpleDocTemplate(
     leftMargin=2.5*cm, rightMargin=2.5*cm,
     topMargin=2.5*cm, bottomMargin=2.5*cm,
     title="TarsoConcursosDF — Especificação de Produto",
-    author="Claude Code / Anthropic",
+    author="Tarso Vieira",
     subject="Documento de Descoberta, Arquitetura e Especificação Funcional"
 )
 
@@ -95,7 +95,7 @@ story.append(Spacer(1, 0.5*cm))
 story.append(HRFlowable(width="100%", thickness=2, color=ACCENT))
 story.append(Spacer(1, 0.5*cm))
 story.append(Paragraph(f"Versão 1.0 &nbsp;|&nbsp; {date.today().strftime('%d/%m/%Y')}", sCaption))
-story.append(Paragraph("Produzido por: Claude Code / Anthropic — Time de Produto e Arquitetura", sCaption))
+story.append(Paragraph("Produzido por: Tarso Vieira", sCaption))
 story.append(PageBreak())
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -668,8 +668,8 @@ story.append(code(
     "     │              │              │\n"
     "┌────▼────┐   ┌─────▼────┐  ┌─────▼──────┐\n"
     "│PostgreSQL│   │  Redis   │  │  AI Layer  │\n"
-    "│(primário)│   │(cache +  │  │(Claude API │\n"
-    "│+ replica │   │ sessões) │  │ ou OpenAI) │\n"
+    "│(primário)│   │(cache +  │  │(LLM API    │\n"
+    "│+ replica │   │ sessões) │  │ provider)  │\n"
     "└──────────┘   └──────────┘  └────────────┘"
 ))
 
@@ -734,15 +734,15 @@ story.append(h2("7.7 Integrações de IA"))
 story.append(p("<b>Estratégia:</b> Provider-agnostic via abstração de AI Service"))
 story.append(code(
     "AI Service (interface interna)\n"
-    "    ├── Adapter: Claude API (Anthropic) — padrão\n"
-    "    └── Adapter: OpenAI API — fallback / alternativa"
+    "    ├── Adapter: Provedor de LLM primário — padrão\n"
+    "    └── Adapter: Provedor de LLM alternativo — fallback"
 ))
 story += bullet([
     "Geração de flashcards a partir de questão errada → prompt estruturado + JSON response",
     "Identificação de padrão de erro → análise de histórico de respostas",
     "Explicação alternativa de questão → RAG com conteúdo da questão",
 ])
-story.append(p("<b>Modelo recomendado:</b> Claude Sonnet 4.6 — custo-benefício superior para explicações e análise de padrões pedagógicos."))
+story.append(p("<b>Modelo recomendado:</b> um LLM de ponta — custo-benefício adequado para explicações e análise de padrões pedagógicos (provedor a definir na Fase 3)."))
 
 story.append(h2("7.8 Infraestrutura e Deploy"))
 story.append(tbl([
@@ -910,7 +910,7 @@ story.append(hr())
 story.append(tbl([
     ["Dimensão","Decisão"],
     ["Produto","Plataforma especializada em concursos do DF com IA pedagógica integrada"],
-    ["Arquitetura","Next.js + Fastify + PostgreSQL + Redis + Claude API"],
+    ["Arquitetura","Next.js + Fastify + PostgreSQL + Redis + LLM API"],
     ["Diferencial","Especialização regional + revisão espaçada nativa + diagnóstico por IA"],
     ["MVP","7 módulos core em ~6 semanas (sem IA ainda)"],
     ["Risco crítico","Volume mínimo de questões curadas para o produto funcionar"],
@@ -924,7 +924,7 @@ story.append(sp(8))
 story.append(Paragraph("Este documento constitui a base completa de especificação para início do desenvolvimento.", sCaption))
 story.append(Paragraph("A próxima etapa recomendada é a criação do schema Prisma, seguida do setup do monorepo e da implementação do painel administrativo para curadoria de questões.", sCaption))
 story.append(sp(4))
-story.append(Paragraph(f"TarsoConcursosDF — Especificação v1.0 — {date.today().strftime('%d/%m/%Y')} — Gerado por Claude Code / Anthropic", sCaption))
+story.append(Paragraph(f"TarsoConcursosDF — Especificação v1.0 — {date.today().strftime('%d/%m/%Y')}", sCaption))
 
 # ── Build ──────────────────────────────────────────────────────────────────
 doc.build(story)
