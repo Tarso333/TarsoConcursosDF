@@ -1,0 +1,21 @@
+{
+  "name": "@tarso/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^3.0.0"
+  },
+  "devDependencies": {
+    "@tarso/config": "workspace:*",
+    "eslint": "^9.0.0",
+    "typescript": "^5.0.0"
+  }
+}

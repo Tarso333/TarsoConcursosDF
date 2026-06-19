@@ -1,0 +1,12 @@
+# Normaliza finais de linha como LF no repositório (CI roda em Linux).
+* text=auto eol=lf
+
+# Arquivos binários (não normalizar).
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary

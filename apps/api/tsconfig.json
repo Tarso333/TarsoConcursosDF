@@ -1,0 +1,4 @@
+{
+  "extends": "@tarso/config/tsconfig.base.json",
+  "include": ["src", "test"]
+}

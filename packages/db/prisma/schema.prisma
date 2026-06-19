@@ -1,0 +1,13 @@
+// Prisma schema — TarsoConcursosDF
+// Datasource e generator definidos no M0.
+// Os modelos de domínio (User, Question, Flashcard, etc.) serão adicionados
+// no M1 — Modelo de Domínio & Banco, conforme a Etapa 3 da especificação.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
